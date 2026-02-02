@@ -2,11 +2,19 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ================================
+   BASE STYLES
+   ================================ */
+
 @layer base {
   body {
     @apply bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 transition-colors duration-300;
   }
 }
+
+/* ================================
+   COMPONENT UTILITIES
+   ================================ */
 
 @layer components {
   .container-custom {
@@ -30,7 +38,10 @@
   }
 }
 
-/* Custom scrollbar */
+/* ================================
+   SCROLLBAR
+   ================================ */
+
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -45,17 +56,16 @@
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  @apply bg-gray-500 dark:bg-gray-500;
+  @apply bg-gray-500;
 }
 
-/* Animations */
+/* ================================
+   SKELETON LOADER
+   ================================ */
+
 @keyframes shimmer {
-  0% {
-    background-position: -1000px 0;
-  }
-  100% {
-    background-position: 1000px 0;
-  }
+  0% { background-position: -1000px 0; }
+  100% { background-position: 1000px 0; }
 }
 
 .skeleton {
@@ -66,5 +76,194 @@
 
 .dark .skeleton {
   background: linear-gradient(to right, #2d3748 4%, #1a202c 25%, #2d3748 36%);
-  background-size: 1000px 100%;
+}
+
+/* ================================
+   MOBILE WEATHER HERO (GOOGLE STYLE)
+   ================================ */
+
+.weather-hero,
+.mobile-search,
+.mobile-week-scroll {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .mobile-search {
+    display: block;
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    padding: 12px;
+    background: transparent;
+  }
+
+  .weather-hero {
+    display: flex;
+    min-height: 100svh;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    text-align: center;
+    color: white;
+    overflow: hidden;
+  }
+
+  .weather-bg {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, #38bdf8, #2563eb);
+    z-index: 0;
+  }
+
+  .weather-visual {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  .weather-hero-content {
+    position: relative;
+    z-index: 2;
+  }
+
+  .weather-hero .location {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    font-size: 1rem;
+    opacity: 0.9;
+  }
+
+  .weather-hero .temperature {
+    font-size: 5rem;
+    font-weight: 300;
+    line-height: 1;
+    margin-top: 0.5rem;
+  }
+
+  .weather-hero .condition {
+    font-size: 1.25rem;
+    margin-top: 0.5rem;
+    text-transform: capitalize;
+    opacity: 0.9;
+  }
+
+  .desktop-only {
+    display: none !important;
+  }
+}
+
+/* ================================
+   WEATHER EFFECTS
+   ================================ */
+
+/* ☀️ CLEAR */
+.weather-hero.clear .weather-bg {
+  background: linear-gradient(135deg, #38bdf8, #2563eb);
+}
+
+.weather-hero.clear .weather-visual::before {
+  content: "";
+  position: absolute;
+  top: 10%;
+  right: 15%;
+  width: 140px;
+  height: 140px;
+  background: radial-gradient(circle, rgba(255,255,255,0.9), transparent);
+  border-radius: 50%;
+  animation: pulse 6s infinite;
+}
+
+/* ☁️ CLOUDS */
+.weather-hero.clouds .weather-bg {
+  background: linear-gradient(135deg, #94a3b8, #475569);
+}
+
+.weather-hero.clouds .weather-visual {
+  background:
+    radial-gradient(circle at 20% 30%, rgba(255,255,255,.35), transparent 40%),
+    radial-gradient(circle at 70% 40%, rgba(255,255,255,.25), transparent 45%);
+  animation: cloudsMove 40s linear infinite;
+}
+
+/* 🌧️ RAIN */
+.weather-hero.rain .weather-bg {
+  background: linear-gradient(135deg, #334155, #020617);
+}
+
+.weather-hero.rain .weather-visual {
+  background-image: repeating-linear-gradient(
+    transparent,
+    transparent 6px,
+    rgba(255,255,255,0.3) 8px
+  );
+  animation: rain 0.4s linear infinite;
+}
+
+/* ❄️ SNOW */
+.weather-hero.snow .weather-bg {
+  background: linear-gradient(135deg, #e0f2fe, #93c5fd);
+}
+
+.weather-hero.snow .weather-visual {
+  background-image: radial-gradient(circle, rgba(255,255,255,0.8) 2px, transparent 3px);
+  background-size: 30px 30px;
+  animation: snow 10s linear infinite;
+}
+
+/* ================================
+   ANIMATIONS
+   ================================ */
+
+@keyframes rain {
+  from { background-position: 0 0; }
+  to { background-position: 0 20px; }
+}
+
+@keyframes cloudsMove {
+  from { background-position: 0 0; }
+  to { background-position: 1000px 0; }
+}
+
+@keyframes snow {
+  from { background-position: 0 0; }
+  to { background-position: 0 600px; }
+}
+
+@keyframes pulse {
+  0%, 100% { transform: scale(1); opacity: .8 }
+  50% { transform: scale(1.1); opacity: 1 }
+}
+
+/* ================================
+   MOBILE 7-DAY FORECAST
+   ================================ */
+
+@media (max-width: 768px) {
+  .mobile-week-scroll {
+    display: block;
+    padding: 20px 16px 32px;
+    color: white;
+  }
+
+  .mobile-week-scroll-track {
+    display: flex;
+    gap: 12px;
+    overflow-x: auto;
+  }
+
+  .mobile-week-scroll-track::-webkit-scrollbar {
+    display: none;
+  }
+
+  .day-card {
+    min-width: 90px;
+    background: rgba(255,255,255,.15);
+    backdrop-filter: blur(8px);
+    border-radius: 16px;
+    padding: 10px;
+    text-align: center;
+  }
 }

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { AlertCircle, MapPin, Bookmark } from 'lucide-react'
+
 import Navbar from '../components/layout/Navbar'
 import Footer from '../components/layout/Footer'
 import SearchBar from '../components/weather/SearchBar'
@@ -10,26 +11,28 @@ import TemperatureChart from '../components/weather/TemperatureChart'
 import SavedLocations from '../components/weather/SavedLocations'
 import Loading from '../components/ui/Loading'
 import Button from '../components/ui/Button'
+
 import { useUserPreferences } from '../hooks/useUserPreferences'
 import { useGeolocation } from '../hooks/useGeolocation'
 import { useAuth } from '../hooks/useAuth'
-import { 
-  getCurrentWeather, 
-  getForecast, 
-  getCurrentWeatherByCoords, 
-  getForecastByCoords 
-} from '../services/weatherService'
-import { addSavedLocation, removeSavedLocation } from '../services/firestoreService'
 
-/**
- * Dashboard Page
- * Main weather dashboard with geolocation and saved locations
- */
+import {
+  getCurrentWeather,
+  getForecast,
+  getCurrentWeatherByCoords,
+  getForecastByCoords
+} from '../services/weatherService'
+
+import {
+  addSavedLocation,
+  removeSavedLocation
+} from '../services/firestoreService'
+
 const Dashboard = () => {
   const { currentUser } = useAuth()
   const { preferences, updatePreferences, loading: prefsLoading } = useUserPreferences()
   const { location: geoLocation, error: geoError, loading: geoLoading } = useGeolocation()
-  
+
   const [currentWeather, setCurrentWeather] = useState(null)
   const [forecast, setForecast] = useState(null)
   const [loading, setLoading] = useState(false)
@@ -37,14 +40,30 @@ const Dashboard = () => {
   const [currentCity, setCurrentCity] = useState('')
   const [savedLocations, setSavedLocations] = useState([])
 
-  // Load saved locations from preferences
+  const weatherType =
+    currentWeather?.weather?.[0]?.main?.toLowerCase() || 'clear'
+
+  // ✅ Helper: build 7-day forecast from FREE OpenWeather API
+  const getDailyForecast = (list) => {
+    if (!list) return []
+
+    const days = {}
+    list.forEach(item => {
+      const date = new Date(item.dt * 1000).toDateString()
+      if (!days[date]) {
+        days[date] = item
+      }
+    })
+
+    return Object.values(days).slice(0, 7)
+  }
+
   useEffect(() => {
     if (preferences.savedLocations) {
       setSavedLocations(preferences.savedLocations)
     }
   }, [preferences.savedLocations])
 
-  // Fetch weather by coordinates (user's location)
   const fetchWeatherByCoords = async (lat, lon) => {
     setLoading(true)
     setError(null)
@@ -58,8 +77,7 @@ const Dashboard = () => {
       setCurrentWeather(weatherData)
       setForecast(forecastData)
       setCurrentCity(weatherData.name)
-      
-      // Update last searched city
+
       await updatePreferences({ lastSearchedCity: weatherData.name })
     } catch (err) {
       setError(err.message || 'Failed to fetch weather data')
@@ -68,7 +86,6 @@ const Dashboard = () => {
     }
   }
 
-  // Fetch weather by city name
   const fetchWeatherByCity = async (city) => {
     setLoading(true)
     setError(null)
@@ -82,8 +99,7 @@ const Dashboard = () => {
       setCurrentWeather(weatherData)
       setForecast(forecastData)
       setCurrentCity(weatherData.name)
-      
-      // Update last searched city
+
       await updatePreferences({ lastSearchedCity: weatherData.name })
     } catch (err) {
       setError(err.message || 'Failed to fetch weather data')
@@ -92,171 +108,166 @@ const Dashboard = () => {
     }
   }
 
-  // Load weather on initial mount
   useEffect(() => {
     if (!prefsLoading && !geoLoading) {
       if (geoLocation && !geoError) {
-        // Use geolocation if available
-        fetchWeatherByCoords(geoLocation.latitude, geoLocation.longitude)
+        fetchWeatherByCoords(
+          geoLocation.latitude,
+          geoLocation.longitude
+        )
       } else if (preferences.lastSearchedCity) {
-        // Fallback to last searched city
         fetchWeatherByCity(preferences.lastSearchedCity)
       }
     }
-  }, [prefsLoading, geoLoading, geoLocation, geoError])
+  }, [prefsLoading, geoLoading])
 
-  // Handle search
-  const handleSearch = (city) => {
-    fetchWeatherByCity(city)
-  }
+  const handleSearch = (city) => fetchWeatherByCity(city)
 
-  // Add current location to saved locations
   const handleSaveLocation = async () => {
     if (!currentWeather) return
 
-    try {
-      const location = {
-        name: currentWeather.name,
-        country: currentWeather.sys.country,
-        coords: {
-          lat: currentWeather.coord.lat,
-          lon: currentWeather.coord.lon
-        }
+    const location = {
+      name: currentWeather.name,
+      country: currentWeather.sys.country,
+      coords: {
+        lat: currentWeather.coord.lat,
+        lon: currentWeather.coord.lon
       }
-
-      const updatedLocations = await addSavedLocation(currentUser.uid, location)
-      setSavedLocations(updatedLocations)
-    } catch (error) {
-      console.error('Failed to save location:', error)
     }
+
+    const updated = await addSavedLocation(currentUser.uid, location)
+    setSavedLocations(updated)
   }
 
-  // Remove location from saved locations
-  const handleRemoveLocation = async (locationName) => {
-    try {
-      const updatedLocations = await removeSavedLocation(currentUser.uid, locationName)
-      setSavedLocations(updatedLocations)
-    } catch (error) {
-      console.error('Failed to remove location:', error)
-    }
-  }
-
-  // Select a saved location
-  const handleSelectLocation = (city) => {
-    fetchWeatherByCity(city)
+  const handleRemoveLocation = async (name) => {
+    const updated = await removeSavedLocation(currentUser.uid, name)
+    setSavedLocations(updated)
   }
 
   if (prefsLoading || geoLoading) {
     return <Loading message="Loading your preferences..." />
   }
 
-  const isLocationSaved = savedLocations.some(loc => loc.name === currentCity)
+  const isLocationSaved = savedLocations.some(
+    (loc) => loc.name === currentCity
+  )
 
   return (
-    <div className="min-h-screen flex flex-col bg-gray-50 dark:bg-gray-900">
+    <div className="min-h-screen flex flex-col">
       <Navbar />
-      
+
+      {/* ===== MOBILE SEARCH BAR ===== */}
+      <div className="mobile-search">
+        <SearchBar onSearch={handleSearch} loading={loading} />
+      </div>
+
+      {/* ===== MOBILE HERO ===== */}
+      {currentWeather && (
+        <section className={`weather-hero ${weatherType}`}>
+          <div className="weather-bg" />
+          <div className="weather-visual" />
+
+          <div className="weather-hero-content">
+            <p className="location">
+              <MapPin size={16} />
+              {currentWeather.name}
+            </p>
+
+            <h1 className="temperature">
+              {Math.round(currentWeather.main.temp)}°
+            </h1>
+
+            <p className="condition">
+              {currentWeather.weather[0].description}
+            </p>
+          </div>
+        </section>
+      )}
+
+      {/* ===== MOBILE 7-DAY FORECAST (AFTER SCROLL) ===== */}
+      {forecast?.list?.length > 0 && (
+        <section className="mobile-week-scroll">
+          <h3>7-Day Forecast</h3>
+
+          <div className="mobile-week-scroll-track">
+            {getDailyForecast(forecast.list).map((day, index) => (
+              <div key={index} className="day-card">
+                <p className="day">
+                  {new Date(day.dt * 1000).toLocaleDateString('en-US', {
+                    weekday: 'short',
+                  })}
+                </p>
+
+                <img
+                  src={`https://openweathermap.org/img/wn/${day.weather[0].icon}@2x.png`}
+                  alt={day.weather[0].description}
+                />
+
+                <p className="temp">
+                  {Math.round(day.main.temp_max)}°
+                  <span>{Math.round(day.main.temp_min)}°</span>
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* ===== DESKTOP CONTENT ===== */}
       <main className="flex-1 container-custom py-8">
-        {/* Geolocation Status */}
-        {geoError && (
-          <div className="mb-6 p-4 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg flex items-start animate-slide-down">
-            <MapPin className="w-5 h-5 text-yellow-600 dark:text-yellow-400 mr-3 flex-shrink-0 mt-0.5" />
-            <div>
-              <p className="text-sm font-medium text-yellow-800 dark:text-yellow-400">
-                Location access denied
-              </p>
-              <p className="text-sm text-yellow-600 dark:text-yellow-500 mt-1">
-                Enable location access for automatic weather updates, or search for a city manually.
-              </p>
-            </div>
-          </div>
-        )}
-
-        {/* Search Bar */}
-        <div className="mb-8 animate-fade-in">
-          <SearchBar onSearch={handleSearch} loading={loading} />
-        </div>
-
-        {/* Error Message */}
         {error && (
-          <div className="mb-6 p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg flex items-start animate-slide-down">
-            <AlertCircle className="w-5 h-5 text-red-600 dark:text-red-400 mr-3 flex-shrink-0 mt-0.5" />
-            <div>
-              <p className="text-sm font-medium text-red-800 dark:text-red-400">
-                {error}
-              </p>
-              <p className="text-sm text-red-600 dark:text-red-500 mt-1">
-                Please try searching for a different city.
-              </p>
-            </div>
+          <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg flex gap-3">
+            <AlertCircle className="text-red-600" />
+            <p className="text-red-700">{error}</p>
           </div>
         )}
 
-        {/* Loading State */}
         {loading && (
-          <div className="text-center py-12">
-            <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
-            <p className="mt-4 text-gray-600 dark:text-gray-400">Loading weather data...</p>
+          <div className="text-center py-10">
+            <div className="animate-spin h-10 w-10 mx-auto border-b-2 border-primary-600 rounded-full" />
           </div>
         )}
 
-        {/* Weather Content */}
         {!loading && currentWeather && forecast && (
-          <div className="space-y-6">
-            {/* Current Weather with Save Button */}
+          <div className="space-y-6 desktop-only">
             <div className="relative">
-              <CurrentWeather 
-                weather={currentWeather} 
-                unit={preferences.temperatureUnit} 
+              <CurrentWeather
+                weather={currentWeather}
+                unit={preferences.temperatureUnit}
               />
               <Button
                 onClick={handleSaveLocation}
                 disabled={isLocationSaved}
                 className="absolute top-4 right-4"
-                variant={isLocationSaved ? "secondary" : "primary"}
               >
-                <Bookmark className="w-4 h-4 mr-2" fill={isLocationSaved ? "currentColor" : "none"} />
-                {isLocationSaved ? 'Saved' : 'Save Location'}
+                <Bookmark size={16} />
+                {isLocationSaved ? 'Saved' : 'Save'}
               </Button>
             </div>
 
-            {/* Saved Locations */}
             {savedLocations.length > 0 && (
               <SavedLocations
                 locations={savedLocations}
-                onSelectLocation={handleSelectLocation}
+                onSelectLocation={handleSearch}
                 onRemoveLocation={handleRemoveLocation}
                 currentLocation={currentCity}
               />
             )}
 
-            {/* Temperature Chart */}
-            <TemperatureChart 
-              forecast={forecast} 
-              unit={preferences.temperatureUnit} 
+            <TemperatureChart
+              forecast={forecast}
+              unit={preferences.temperatureUnit}
             />
 
-            {/* Hourly Forecast */}
-            <HourlyForecast 
-              forecast={forecast} 
-              unit={preferences.temperatureUnit} 
+            <HourlyForecast
+              forecast={forecast}
+              unit={preferences.temperatureUnit}
             />
 
-            {/* Weekly Forecast */}
-            <WeeklyForecast 
-              forecast={forecast} 
-              unit={preferences.temperatureUnit} 
+            <WeeklyForecast
+              forecast={forecast}
+              unit={preferences.temperatureUnit}
             />
-          </div>
-        )}
-
-        {/* Initial State */}
-        {!loading && !currentWeather && !error && (
-          <div className="text-center py-12">
-            <MapPin className="w-16 h-16 text-gray-400 mx-auto mb-4" />
-            <p className="text-gray-600 dark:text-gray-400">
-              Search for a city to see weather information
-            </p>
           </div>
         )}
       </main>
